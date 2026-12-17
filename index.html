@@ -334,4 +334,335 @@
             </div>
             <div class="field">
               <label for="amount">金額（円）</label>
-              <input type="number" id="amount" min="1" placeholder="例：120
+              <input type="number" id="amount" min="1" placeholder="例：1200">
+            </div>
+            <div class="field wide">
+              <label for="memo">メモ</label>
+              <input id="memo" placeholder="例：スーパーで買い物">
+            </div>
+          </div>
+          <button id="add" type="button">記録する</button>
+        </div>
+        <div class="card">
+          <h3>記録一覧</h3>
+          <div id="recordsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="salary" class="page hidden">
+      <div class="grid">
+        <div class="card">
+          <h3>給料日を登録</h3>
+          <div class="fields">
+            <div class="field">
+              <label for="sname">給料・収入名</label>
+              <input id="sname" placeholder="例：会社Aの給料">
+            </div>
+            <div class="field">
+              <label for="sdate">日付</label>
+              <input type="date" id="sdate">
+            </div>
+          </div>
+          <button id="addSalary" type="button">給料日を追加</button>
+        </div>
+        <div class="card">
+          <h3>給料日に入った金額</h3>
+          <div class="fields">
+            <div class="field">
+              <label for="salaryChoice">給料日</label>
+              <select id="salaryChoice"></select>
+            </div>
+            <div class="field">
+              <label for="salaryAmount">実際の収入（円）</label>
+              <input type="number" id="salaryAmount">
+            </div>
+          </div>
+          <button id="pay" type="button">収入を記録</button>
+        </div>
+        <div class="card full">
+          <h3>登録済みの給料日</h3>
+          <div id="salaryList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="budget" class="page hidden">
+      <div class="grid">
+        <div class="card">
+          <h3>月間目標を設定</h3>
+          <div id="budgetFields"></div>
+          <button id="saveBudget" type="button">予算を保存</button>
+        </div>
+        <div class="card">
+          <h3>予算と実績の差</h3>
+          <div id="budgetDiff"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ai" class="page hidden">
+      <div class="grid">
+        <div class="card">
+          <h3>買いたい物を入力</h3>
+          <div class="fields">
+            <div class="field">
+              <label for="wish">買いたい物</label>
+              <input id="wish" placeholder="例：イヤホン">
+            </div>
+            <div class="field">
+              <label for="wishPrice">予想金額（円）</label>
+              <input type="number" id="wishPrice" placeholder="12000">
+            </div>
+          </div>
+          <button id="check" type="button">貯金への影響をチェック</button>
+        </div>
+        <div class="card">
+          <h3>貯金アドバイス</h3>
+          <div class="ai" id="advice">
+            <b>購入予定を入力してね</b>
+            <p>家計の記録と予算から、購入後の残額を試算するよ。</p>
+          </div>
+          <div class="note">※試作版では外部AIは接続していません。過去の記録と予算を使った簡易計算です。</div>
+        </div>
+        <div class="card full">
+          <h3>自由費の過去の記録</h3>
+          <div id="freeHistory"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const cats = ['食費', '光熱費', '水道代', '自由に使える分', 'その他'];
+    const base = [30000, 12000, 4000, 20000, 5000];
+    const $ = id => document.getElementById(id);
+    const money = n => '¥' + Math.round(n || 0).toLocaleString('ja-JP');
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[ch]));
+    const uid = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const today = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    let db = JSON.parse(localStorage.getItem('myBalance') || '{"records":[],"salaries":[],"budgets":[]}');
+    let month = today().slice(0, 7);
+
+    function save() {
+      localStorage.setItem('myBalance', JSON.stringify(db));
+      render();
+    }
+    function mr() {
+      return db.records.filter(x => x.date.slice(0, 7) === month);
+    }
+    function total(arr, t) {
+      return arr.filter(x => !t || x.type === t).reduce((s, x) => s + Number(x.amount), 0);
+    }
+    function spent(c) {
+      return total(mr().filter(x => x.cat === c && x.type === 'expense'));
+    }
+    function limit(c) {
+      const i = cats.indexOf(c);
+      return Number(db.budgets[i] ?? base[i]);
+    }
+    function row(x, del = false) {
+      return `<div class="row">
+        <div>
+          <b>${esc(x.cat || x.name)}</b><br>
+          <small>${esc(x.date)}${x.memo ? ' · ' + esc(x.memo) : ''}</small>
+        </div>
+        <span class="${x.type === 'income' ? 'green' : 'red'}">
+          ${x.type === 'income' ? '+' : '−'}${money(x.amount)}
+          ${del ? `<button class="secondary" type="button" onclick="removeRecord('${esc(x.id)}')">削除</button>` : ''}
+        </span>
+      </div>`;
+    }
+
+    function render() {
+      const inc = total(mr(), 'income');
+      const out = total(mr(), 'expense');
+      const n = inc - out;
+      $('net').textContent = money(n);
+      $('net').className = 'big ' + (n >= 0 ? 'green' : 'red');
+      $('income').textContent = money(inc);
+      $('expense').textContent = money(out);
+
+      const now = new Date();
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+      monday.setHours(0, 0, 0, 0);
+      const todayStr = today();
+      const wr = db.records.filter(x => new Date(x.date + 'T00:00:00') >= monday && x.date <= todayStr);
+      const w = total(wr, 'income') - total(wr, 'expense');
+      $('weekly').textContent = money(w);
+      $('weekly').className = 'big ' + (w >= 0 ? 'green' : 'red');
+
+      $('overview').innerHTML = cats.slice(0, 4).map(c => {
+        const left = limit(c) - spent(c);
+        return `<div style="margin:12px 0">
+          <div class="row"><b>${esc(c)}</b><small>${money(spent(c))} / ${money(limit(c))}</small></div>
+          <div class="bar"><span style="width:${Math.min(100, spent(c) / Math.max(1, limit(c)) * 100)}%"></span></div>
+          <small class="${left >= 0 ? 'green' : 'red'}">${left >= 0 ? '残り ' : '超過 '}${money(Math.abs(left))}</small>
+        </div>`;
+      }).join('');
+
+      $('recent').innerHTML = [...db.records]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 4)
+        .map(x => row(x))
+        .join('') || '<small>まだ記録がありません</small>';
+
+      const next = db.salaries
+        .filter(x => x.date >= todayStr)
+        .sort((a, b) => a.date.localeCompare(b.date))[0];
+      $('next').innerHTML = next
+        ? `<b>${esc(next.name)}</b><br><small>${esc(next.date)} · ${next.amount ? money(next.amount) : '金額未入力'}</small>`
+        : '<small>給料日は未登録です</small>';
+
+      $('recordsList').innerHTML = mr()
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(x => row(x, true))
+        .join('') || '<small>この月の記録はありません</small>';
+
+      $('salaryChoice').innerHTML = db.salaries
+        .map(x => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.date)})</option>`)
+        .join('') || '<option value="">給料日を先に登録</option>';
+
+      $('salaryList').innerHTML = db.salaries
+        .map(x => `<div class="row">
+          <div><b>${esc(x.name)}</b><br><small>${esc(x.date)}</small></div>
+          <span>${x.amount ? money(x.amount) : '未入力'} <button class="secondary" type="button" onclick="removeSalary('${esc(x.id)}')">削除</button></span>
+        </div>`)
+        .join('') || '<small>登録なし</small>';
+
+      $('budgetFields').innerHTML = cats
+        .map((c, i) => `<div class="field" style="margin:12px 0">
+          <label>${esc(c)}の月間目標（円）</label>
+          <input type="number" min="0" data-b="${i}" value="${limit(c)}">
+        </div>`)
+        .join('');
+
+      $('budgetDiff').innerHTML = cats.map(c => {
+        const d = limit(c) - spent(c);
+        return `<div class="row">
+          <div><b>${esc(c)}</b><br><small>目標 ${money(limit(c))} · 実績 ${money(spent(c))}</small></div>
+          <b class="${d >= 0 ? 'green' : 'red'}">${d >= 0 ? '+' : '−'}${money(Math.abs(d))}</b>
+        </div>`;
+      }).join('');
+
+      $('freeHistory').innerHTML = db.records
+        .filter(x => x.cat === '自由に使える分' && x.type === 'expense')
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 8)
+        .map(x => row(x))
+        .join('') || '<small>まだ記録がありません</small>';
+    }
+
+    function removeRecord(id) {
+      db.records = db.records.filter(x => x.id !== id);
+      save();
+    }
+    function removeSalary(id) {
+      db.salaries = db.salaries.filter(x => x.id !== id);
+      save();
+    }
+
+    document.querySelectorAll('[data-page]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.page').forEach(p => p.classList.toggle('hidden', p.id !== btn.dataset.page));
+        document.querySelectorAll('[data-page]').forEach(t => t.classList.toggle('active', t === btn));
+      };
+    });
+
+    $('month').value = month;
+    $('month').onchange = e => {
+      month = e.target.value;
+      render();
+    };
+    $('date').value = today();
+    $('sdate').value = today();
+
+    $('add').onclick = () => {
+      const a = +$('amount').value;
+      if (!a || !$('date').value) return alert('日付と金額を入力してね');
+      db.records.push({
+        id: uid(),
+        type: $('type').value,
+        date: $('date').value,
+        cat: $('cat').value,
+        amount: a,
+        memo: $('memo').value
+      });
+      $('amount').value = '';
+      $('memo').value = '';
+      save();
+    };
+
+    $('addSalary').onclick = () => {
+      if (!$('sname').value.trim() || !$('sdate').value) return alert('給料名と日付を入力してね');
+      db.salaries.push({
+        id: uid(),
+        name: $('sname').value.trim(),
+        date: $('sdate').value,
+        amount: 0
+      });
+      $('sname').value = '';
+      save();
+    };
+
+    $('pay').onclick = () => {
+      const s = db.salaries.find(x => x.id === $('salaryChoice').value);
+      const a = +$('salaryAmount').value;
+      if (!s || !a) return alert('給料日と金額を入力してね');
+      s.amount = a;
+      const r = db.records.find(x => x.salaryId === s.id);
+      if (r) {
+        r.amount = a;
+      } else {
+        db.records.push({
+          id: uid(),
+          salaryId: s.id,
+          type: 'income',
+          date: s.date,
+          cat: s.name,
+          amount: a,
+          memo: '給料日の収入'
+        });
+      }
+      save();
+    };
+
+    $('saveBudget').onclick = () => {
+      document.querySelectorAll('[data-b]').forEach(i => {
+        db.budgets[+i.dataset.b] = +i.value;
+      });
+      save();
+      alert('予算を保存したよ');
+    };
+
+    $('check').onclick = () => {
+      const name = $('wish').value;
+      const price = +$('wishPrice').value;
+      const left = limit('自由に使える分') - spent('自由に使える分');
+      const after = left - price;
+      if (!name || !price) return alert('買いたい物と金額を入力してね');
+      $('advice').innerHTML = `<b>${after >= 0 ? '予算内に収まりそう' : '貯金を優先するのがおすすめ'}</b>
+        <p>${esc(name)}を買うと、自由費の予算残りは ${money(after)} になる見込み。${after >= 0 ? '今月の予算内だけど、ほかの予定支出も確認してね。' : '予算を超えるため、購入を待つか数か月かけて貯める方法を検討してね。'}</p>`;
+    };
+
+    $('theme').onclick = () => {
+      document.documentElement.dataset.dark = document.documentElement.dataset.dark !== 'true';
+    };
+
+    render();
+  </script>
+</body>
+</html>
