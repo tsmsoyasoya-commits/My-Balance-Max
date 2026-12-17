@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MY BALANCE｜家計簿</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #fff;
+      --ink: #192432;
+      --muted: #718096;
+      --line: #e5eaf0;
+      --green: #397b68;
+      --soft: #e8f3ee;
+      --red: #c45d5d;
+    }
+    [data-dark="true"] {
+      --bg: #111820;
+      --card: #1b2631;
+      --ink: #edf3f5;
+      --muted: #9aabb8;
+      --line: #30404c;
+      --green: #72b69b;
+      --soft: #203b33;
+      --red: #ed8585;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px system-ui, sans-serif;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 17px max(18px, calc((100% - 1050px) / 2));
+      display: flex;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+    }
+    .brand {
+      font-weight: 800;
+      letter-spacing: 0.1em;
+    }
+    .logo {
+      display: inline-grid;
+      place-items: center;
+      background: var(--green);
+      color: white;
+      border-radius: 9px;
+      width: 30px;
+      height: 30px;
+      margin-right: 9px;
+    }
+    main {
+      max-width: 1050px;
+      margin: 28px auto;
+      padding: 0 18px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: 27px;
+      margin: 3px 0;
+    }
+    .eyebrow, .muted, small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .tabs {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tabs button {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: var(--green);
+      color: white;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .tabs button.active {
+      background: var(--soft);
+      color: var(--green);
+      border-color: transparent;
+    }
+    .secondary {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    input, select {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--ink);
+      font: inherit;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 15px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      padding: 19px;
+      min-width: 0;
+    }
+    .full {
+      grid-column: 1 / -1;
+    }
+    .balance {
+      grid-column: 1 / -1;
+      background: linear-gradient(120deg, var(--card), var(--soft));
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: center;
+    }
+    .big {
+      font-size: 38px;
+      font-weight: 800;
+    }
+    .stats {
+      display: flex;
+      gap: 24px;
+    }
+    .stats strong {
+      display: block;
+      font-size: 18px;
+    }
+    .green {
+      color: var(--green);
+    }
+    .red {
+      color: var(--red);
+    }
+    h3 {
+      font-size: 16px;
+      margin: 0 0 15px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .row:last-child {
+      border: 0;
+    }
+    .fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .field label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    .field.wide {
+      grid-column: 1 / -1;
+    }
+    .hidden {
+      display: none;
+    }
+    .bar {
+      height: 7px;
+      background: var(--bg);
+      border-radius: 8px;
+      margin-top: 7px;
+    }
+    .bar span {
+      display: block;
+      height: 100%;
+      background: var(--green);
+      border-radius: 8px;
+    }
+    .note {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 15px;
+    }
+    .ai {
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 15px;
+    }
+    .ai b {
+      color: var(--green);
+    }
+    @media (max-width: 650px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .balance, .full {
+        grid-column: 1;
+      }
+      .balance {
+        display: block;
+      }
+      .stats {
+        margin-top: 15px;
+      }
+      .top {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .fields {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="logo">M</span>MY BALANCE</div>
+    <div><button class="secondary" id="theme" type="button">◐</button></div>
+  </header>
+
+  <main>
+    <div class="top">
+      <div>
+        <div class="eyebrow">PERSONAL FINANCE</div>
+        <h1>家計の状況</h1>
+      </div>
+      <input type="month" id="month" style="width:auto">
+    </div>
+
+    <nav class="tabs">
+      <button class="active" data-page="home" type="button">ホーム</button>
+      <button data-page="records" type="button">記録</button>
+      <button data-page="salary" type="button">給料日・収入</button>
+      <button data-page="budget" type="button">予算設定</button>
+      <button data-page="ai" type="button">貯金アドバイス</button>
+    </nav>
+
+    <section id="home" class="page">
+      <div class="grid">
+        <div class="card balance">
+          <div>
+            <small>今月の収支（収入 − 支出）</small>
+            <div class="big" id="net">¥0</div>
+          </div>
+          <div class="stats">
+            <div>
+              <small>収入</small>
+              <strong class="green" id="income">¥0</strong>
+            </div>
+            <div>
+              <small>支出</small>
+              <strong class="red" id="expense">¥0</strong>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>今週の収支</h3>
+          <div class="big" id="weekly">¥0</div>
+          <small>月曜日から今日までの収入 − 支出</small>
+        </div>
+        <div class="card">
+          <h3>今月の予算進捗</h3>
+          <div id="overview"></div>
+        </div>
+        <div class="card">
+          <h3>最近の記録</h3>
+          <div id="recent"></div>
+        </div>
+        <div class="card">
+          <h3>次の給料日</h3>
+          <div id="next"></div>
+        </div>
+        <div class="card full">
+          <div class="note">ご注意：このアプリは家計の記録・管理を行うためのものです。銀行口座や決済サービスとは連携せず、実際のお金の振込・支払いは行いません。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="records" class="page hidden">
+      <div class="grid">
+        <div class="card">
+          <h3>収入・支出を記録</h3>
+          <div class="fields">
+            <div class="field">
+              <label for="type">種類</label>
+              <select id="type">
+                <option value="expense">支出</option>
+                <option value="income">収入</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="date">日付</label>
+              <input type="date" id="date">
+            </div>
+            <div class="field">
+              <label for="cat">項目</label>
+              <select id="cat">
+                <option>食費</option>
+                <option>光熱費</option>
+                <option>水道代</option>
+                <option>自由に使える分</option>
+                <option>その他</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="amount">金額（円）</label>
+              <input type="number" id="amount" min="1" placeholder="例：120
